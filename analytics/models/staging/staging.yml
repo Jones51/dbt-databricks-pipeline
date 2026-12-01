@@ -1,0 +1,35 @@
+models:
+  - name: stg_job_postings
+    description: "Staging model for job postings"
+    columns:
+      - name: job_id
+        description: "Unique identifier for the job posting"
+      - name: job_title
+        description: "Title of the job posting"
+      - name: job_via
+        description: "Source from which the job was scraped (raw value)"
+      - name: company_name
+        description: "Name of the company posting the job"
+      - name: job_location
+        description: "Location of the job"
+      - name: job_source
+        description: "Source from which the job was scraped"
+      - name: job_posted_at
+        description: "Timestamp when the job was posted"
+      - name: job_salary
+        description: "Salary information for the job, if available"
+      - name: job_schedule_type
+        description: "Type of schedule for the job (e.g., full-time, part-time)"
+      - name: job_work_from_home
+        description: "Indicates if the job allows working from home"
+      - name: job_extensions_raw
+        description: "Raw extensions or additional information about the job"
+      - name: searched_at
+        description: "Timestamp when the search was performed"
+  - name: stg_job_skills
+    description: "Staging model for job skills"
+    columns:
+      - name: job_id
+        description: "Unique identifier for the job posting"
+      - name: skill
+        description: "Skill associated with the job posting"
