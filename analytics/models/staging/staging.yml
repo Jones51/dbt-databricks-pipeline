@@ -22,10 +22,16 @@ models:
         description: "Type of schedule for the job (e.g., full-time, part-time)"
       - name: job_work_from_home
         description: "Indicates if the job allows working from home"
-      - name: job_extensions_raw
-        description: "Raw extensions or additional information about the job"
       - name: searched_at
         description: "Timestamp when the search was performed"
+      - name: has_health_insurance
+        description: "Indicates if the job posting mentions health insurance"
+      - name: has_dental_insurance
+        description: "Indicates if the job posting mentions dental insurance"
+      - name: has_paid_time_off
+        description: "Indicates if the job posting mentions paid time off"
+      - name: has_no_degree_mentioned
+        description: "Indicates if the job posting mentions that no degree is required"
   - name: stg_job_skills
     description: "Staging model for job skills"
     columns:
