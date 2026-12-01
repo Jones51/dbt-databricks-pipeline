@@ -18,6 +18,16 @@ models:
         description: "Timestamp when the job was posted"
       - name: job_salary
         description: "Salary information for the job, if available"
+      - name: salary_min
+        description: "Minimum salary extracted from the job posting"
+      - name: salary_max
+        description: "Maximum salary extracted from the job posting"
+      - name: salary_currency
+        description: "Currency of the salary information"
+      - name: salary_avg
+        description: "Average salary calculated from the minimum and maximum salary"
+      - name: salary_period
+        description: "Period for which the salary is specified (e.g., per year, per month)"
       - name: job_schedule_type
         description: "Type of schedule for the job (e.g., full-time, part-time)"
       - name: job_work_from_home
