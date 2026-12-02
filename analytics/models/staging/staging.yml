@@ -4,6 +4,8 @@ models:
     columns:
       - name: job_id
         description: "Unique identifier for the job posting"
+        data_tests:
+          - not_null
       - name: job_title
         description: "Title of the job posting"
       - name: job_via
@@ -20,8 +22,12 @@ models:
         description: "Salary information for the job, if available"
       - name: salary_min
         description: "Minimum salary extracted from the job posting"
+        data_tests:
+          - non_negative
       - name: salary_max
         description: "Maximum salary extracted from the job posting"
+        data_tests:
+          - non_negative
       - name: salary_currency
         description: "Currency of the salary information"
       - name: salary_avg
@@ -30,8 +36,20 @@ models:
         description: "Period for which the salary is specified (e.g., per year, per month)"
       - name: job_schedule_type
         description: "Type of schedule for the job (e.g., full-time, part-time)"
+        data_tests:
+        - accepted_values:
+            arguments:
+              values: ['Part-time', 'Full-time', 'Contract', 'Internship']
+            config:
+              severity: warn
       - name: job_work_from_home
         description: "Indicates if the job allows working from home"
+      - name: search_term
+        description: "Search term used to find the job posting"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Data Engineer', 'Data Scientist', 'Data Analyst']
       - name: searched_at
         description: "Timestamp when the search was performed"
       - name: has_health_insurance
