@@ -1,4 +1,4 @@
-{% macro slugfy(text) -%}
+{% macro slugify(text) -%}
 
 {{text | lower | replace(' ', '_')}}
 
