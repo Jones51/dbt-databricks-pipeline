@@ -1,0 +1,11 @@
+# Placeholder values, used only to parse the project in CI. Nothing connects.
+databricks:
+  target: ci
+  outputs:
+    ci:
+      type: databricks
+      catalog: dev
+      schema: default
+      host: example.cloud.databricks.com
+      http_path: /sql/1.0/warehouses/placeholder
+      auth_type: oauth

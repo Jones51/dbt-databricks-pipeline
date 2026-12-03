@@ -1,0 +1,24 @@
+name: dbt checks
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  parse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - name: Install dbt packages
+        working-directory: analytics
+        run: uv run dbt deps --profiles-dir ../ci
+      - name: Parse the project
+        working-directory: analytics
+        run: uv run dbt parse --profiles-dir ../ci

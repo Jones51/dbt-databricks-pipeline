@@ -1,108 +1,130 @@
-# Production Job Postings Pipeline (v2) - dbt + Databricks
+# Job Postings Pipeline (v2) - dbt + Databricks
 
-[![dbt Docs](https://img.shields.io/badge/dbt_docs-live-blue)](https://lukebarousse.github.io/dbt_Analytics_Engineering_Course/project2/)
+[![dbt checks](https://github.com/Jones51/dbt-databricks-pipeline/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Jones51/dbt-databricks-pipeline/actions/workflows/ci.yml)
+[![dbt docs](https://img.shields.io/badge/dbt_docs-live-blue)](https://jones51.github.io/dbt-databricks-pipeline/)
 ![Databricks](https://img.shields.io/badge/warehouse-Databricks-FF3621)
 
-![P2 pipeline architecture](img/p2_pipeline.png)
+![Pipeline architecture](img/p2_pipeline.png)
 
-A production dbt pipeline on **Databricks** over 843,097 raw job-posting scrapes, rebuilt nightly by a scheduled job with zero secrets.
+A dbt pipeline on **Databricks** over 843,097 raw job-posting scrapes, run by a weekly scheduled Databricks Job.
 
-- Shapes medallion layers into a tested star schema — 491,140 jobs at a declared grain
-- Tracks a year of salary history with SCD2 snapshots — 504,591 version rows
-- Loads incrementally and runs itself on a scheduled Databricks Job — no tokens anywhere
+- Models the data in layers into a tested star schema with 491,140 jobs at a declared grain
+- Keeps posting history with SCD2 snapshots: 504,591 version rows
+- Loads the fact table incrementally
 
-> **v2 of this pipeline** — [v1](../project_1/) built the foundations on DuckDB + GitHub Actions. v2 moves the same dataset to a real warehouse: Databricks, SCD2 history, incremental loads, a scheduled job.
+> **v2 of this pipeline.** [v1 (DuckDB + GitHub Actions)](https://github.com/Jones51/dbt-duckdb-pipeline) built the first marts. v2 takes the job-postings data to a cloud warehouse, adding a star schema, SCD2 history, incremental loads and a scheduled job.
+>
+> **Credits:** built following Luke Barousse's course [dbt for Data Analytics & Engineering - Full Course with 2 Projects](https://www.youtube.com/watch?v=1Bf049kXV2g). The project design, the dataset, the ingestion script and the two diagrams in `img/` come from or follow the [course repository](https://github.com/lukebarousse/dbt_Analytics_Engineering_Course).
 
-| What I Built | How I Implemented | Where to Look |
+## 🎯 Business problem
+
+Job postings arrive as repeated scrapes with salaries written as free text and details that change over time. This pipeline turns them into tables that answer which skills are in demand, what each company posts and pays, and how a posting changed between scrapes.
+
+## 🧰 What I built
+
+| What I built | How | Where to look |
 | --- | --- | --- |
-| **Star schema** | fact + dims + bridge on a declared grain | [`analytics/models/marts/`](analytics/models/marts/) |
-| **SCD2 snapshots** | a year of salary history, backfilled | [`analytics/snapshots/`](analytics/snapshots/) + [`scripts/`](scripts/) |
-| **Incremental fact** | merge on `job_id`, only new days load | [`fct_job_postings.sql`](analytics/models/marts/fct_job_postings.sql) |
-| **Macros** | a custom parser + an overridden built-in | [`analytics/macros/`](analytics/macros/) |
-| **Tests** | generic, singular, and custom generic | [`analytics/tests/`](analytics/tests/) + the properties YAMLs |
-| **Environments** | dev/prod as catalogs: dev from the laptop, prod only from the job | Unity Catalog: `dev` + `prod` |
-| **Orchestration** | scheduled Databricks Job, zero secrets | Databricks → Jobs & Pipelines |
-| **Analyses** | questions, kept next to the models that answer them | [`analytics/analyses/`](analytics/analyses/) |
+| **Star schema** | fact, dimensions and a job-skill bridge | [`analytics/models/marts/`](analytics/models/marts/) |
+| **SCD2 snapshots** | `check` strategy on 13 content columns, with a backfill query | [`snapshots.yml`](analytics/snapshots/snapshots.yml) · [backfill](scripts/backfill_job_postings_snapshot.sql) |
+| **Incremental fact** | merge on `job_id`, filtered by `search_date` | [`fct_job_postings.sql`](analytics/models/marts/fct_job_postings.sql) |
+| **Macros** | a salary parser and a schema-name override | [`analytics/macros/`](analytics/macros/) |
+| **Tests** | generic, custom generic, singular and one unit test | [`staging.yml`](analytics/models/staging/staging.yml) · [`analytics/tests/`](analytics/tests/) |
+| **Environments** | `dev` and `prod` as Unity Catalog catalogs | Databricks |
+| **Orchestration** | weekly Databricks Job, no tokens stored in the repo | [Production](#-production) |
 
 ---
 
-## ⚙️ The dbt Pipeline
+## ⚙️ The dbt pipeline
 
-Raw scrapes flow through the medallion layers — raw → staging → intermediate → the star-schema marts — while snapshots capture history off staging. The lineage graph below is every model dbt builds:
+Data flows from raw tables to staging, intermediate and marts, while a snapshot records history from staging.
 
 ![dbt lineage graph](img/lineage.png)
 
-And the dbt features doing the work:
-
-| dbt Feature | How I Used It |
+| dbt feature | Use in this project |
 | --- | --- |
-| Declared sources | `source('jobs', 'raw_job_postings')` — no hardcoded paths |
-| Jinja beyond templating | benefits flags generated by a loop; one edit adds a flag |
-| Custom macro | `parse_salary()` — one expression, written once, used four times |
-| Installed package | `dbt_utils.get_column_values()` — the roles loop reads the data instead of a typed list |
-| Overriding a built-in | `generate_schema_name` — schemas land where the folder says |
-| Seeds | the skill taxonomy: version-controlled reference data |
-| Test-driven cleaning | `not_null` surfaced 6,255 real id-less postings; dropped with eyes open, documented |
-| Singular + custom tests | `assert_salaries_sane` caught 27 typed `…–1M` salary ceilings the schema tests never would |
-| SCD2 snapshots | `check` strategy on 13 content columns; `searched_at` dates the versions |
-| Incremental | merge on `job_id`; `is_incremental()` + a `search_date` high-water filter |
-| Environments | `dev` catalog from the local profile, `prod` catalog only from the scheduled job |
-
-`dbt build` compiles SQL, materializes models, and fails the run if any test fails — same command locally and in the scheduled job.
+| Declared sources | `source('jobs', 'raw_job_postings')` and `source('jobs', 'raw_job_skills')` |
+| Jinja loop | one benefit flag per keyword in a list |
+| Custom macro | `parse_salary()` reads minimum and maximum from the salary text |
+| Package | `dbt_utils` |
+| Built-in override | `generate_schema_name`, so schemas are named after their layer |
+| Seed | `skill_categories`, the skill taxonomy |
+| Unit test | salary parsing for a range, a single value and no salary |
+| Warning tests | unexpected schedule types and yearly USD salaries of 1M or more are flagged without stopping the build |
+| `persist_docs` | model and column descriptions are written to Unity Catalog |
 
 ---
 
 ## 🚀 Production
 
-**Databricks** owns the runtime — storage, compute, and the schedule, one platform:
+A Databricks Job scheduled weekly runs the whole pipeline from this repository:
 
-- **Dev and prod as catalogs**: laptop builds land in the `dev` catalog; only the scheduled job writes the same schemas into `prod`
-- **Scheduled Databricks Job** runs the whole pipeline nightly: `load_raw` (the ingest notebook), then `dbt deps` → `dbt debug` → `dbt build`, pulling the repo straight from GitHub
-- **Zero secrets**: the job generates a temporary-credentials profile against the attached warehouse and revokes it after the run — no tokens in the repo, no CI secrets
+1. `load_raw`: [`scripts/load_raw.py`](scripts/load_raw.py) downloads the dataset into a Unity Catalog Volume and creates the raw tables
+2. `dbt_build`: `dbt deps`, `dbt debug` and `dbt build`
 
-Any BI tool connects straight to the warehouse — SQL editor, Excel, Power BI, and Tableau all query the `prod` catalog directly.
+Local runs write to the `dev` catalog; the job writes to `prod`.
+
+![Databricks Job with the load_raw and dbt_build tasks on a weekly schedule](img/databricks_job.png)
+
+On every push and pull request, [GitHub Actions](.github/workflows/ci.yml) parses the dbt project without connecting to a warehouse. Models and data tests run in Databricks.
 
 ---
 
 ## 📸 Snapshots
 
-The marts keep each job's **latest** scrape — the snapshot table keeps **every version**, SCD2 over 13 watched columns:
+The fact table keeps the latest scrape of each job. The snapshot table keeps its versions (SCD2):
 
-- **504,591** version rows across **491,140** jobs — **10,187** jobs with real change history
+- **504,591** version rows for **491,140** jobs, **10,187** of them with changes
 - **2,756** postings changed their salary between scrapes
-- Analyses on top: [`top_posting_editors.sql`](analytics/analyses/top_posting_editors.sql) (Meta edits the most postings — 415) and [`salary_swings.sql`](analytics/analyses/salary_swings.sql) (a posting that went $60K → $1,000,000 — snapshots catch typos mid-edit)
 
 ---
 
 ## 📖 Docs
 
-Structure, tests, and column descriptions were written along the way — the docs site is a rendering of work already done:
-
-**→ [https://jones51.github.io/dbt-databricks-pipeline/](https://jones51.github.io/dbt-databricks-pipeline//)**
-
-The site shows:
-
-- The full **lineage graph** (raw → staging → intermediate → the star → snapshot)
-- **Model and column descriptions** from the YAMLs
-- Which columns carry **tests**
-
-The same descriptions live in the warehouse itself — `persist_docs` pushes them into Unity Catalog, so Catalog Explorer shows them right next to the data.
+Lineage, descriptions and column tests: **[jones51.github.io/dbt-databricks-pipeline](https://jones51.github.io/dbt-databricks-pipeline/)**
 
 ---
 
 ## 💻 Run it yourself
 
-Prerequisites: a Databricks workspace (the [Free Edition](https://www.databricks.com/learn/free-edition) works) with the raw job-postings data loaded into a `raw` catalog. Then:
+You need [uv](https://docs.astral.sh/uv/) and a Databricks workspace (the [Free Edition](https://www.databricks.com/learn/free-edition) works).
 
-```bash
-uv sync && source .venv/bin/activate     # env
-dbt deps                                 # macro packages (dbt_utils) — dbt_packages/ isn't committed
-dbt debug                                # connection (profiles.yml holds your own host/token)
-dbt build                                # models + tests + seed
-dbt snapshot                             # one SCD2 pass (nightly in production)
+1. In Databricks, run [`scripts/load_raw.py`](scripts/load_raw.py) as a notebook to create the raw tables.
+2. Create the `dev` catalog.
+3. Add a `databricks` profile to `~/.dbt/profiles.yml` with your own values. Never commit it.
+
+```yaml
+databricks:
+  target: dev
+  outputs:
+    dev:
+      type: databricks
+      catalog: dev
+      schema: default
+      host: <your-workspace-host>
+      http_path: <your-warehouse-http-path>
+      auth_type: oauth
 ```
 
-Backfill a year of snapshot history in one query: paste [`scripts/backfill_job_postings_snapshot.sql`](scripts/backfill_job_postings_snapshot.sql) into the SQL editor — `dbt snapshot` takes over seamlessly afterwards.
+4. Build:
+
+```bash
+uv sync
+cd analytics
+uv run dbt deps
+uv run dbt debug
+uv run dbt build
+```
+
+Optional: after the first build, run [`scripts/backfill_job_postings_snapshot.sql`](scripts/backfill_job_postings_snapshot.sql) in the SQL editor to rebuild the snapshot history in `dev`.
+
+---
+
+## 🗺️ Next steps
+
+- Run `dbt build` against a test catalog in CI
+- Add source freshness checks
+- Add analyses on posting changes and salaries
+- Publish a dashboard on top of the marts
 
 ---
 
@@ -110,18 +132,15 @@ Backfill a year of snapshot history in one query: paste [`scripts/backfill_job_p
 
 ```text
 .
+├── .github/workflows/ci.yml   # parses the dbt project
 ├── analytics/
-│   ├── dbt_project.yml
-│   ├── models/                       # staging → intermediate → marts (the star)
-│   ├── snapshots/                    # SCD2: job_postings_snapshot
-│   ├── seeds/                        # the skill taxonomy
-│   ├── macros/                       # parse_salary + generate_schema_name
-│   ├── tests/                        # singular + custom generic
-│   └── analyses/                     # the questions
-├── scripts/                          # load_raw.py (the job's ingest task) + snapshot backfill
-└── img/                              # README assets
+│   ├── models/                # staging → intermediate → marts
+│   ├── snapshots/             # SCD2
+│   ├── seeds/                 # skill taxonomy
+│   ├── macros/
+│   ├── tests/
+│   └── analyses/
+├── scripts/                   # raw load and snapshot backfill
+├── docs/                      # published dbt docs
+└── img/
 ```
-
----
-
-*Reference build for Project #2 of the [dbt for Data Analytics & Engineering course](https://www.lukebarousse.com) (lessons 3.01–4.02) — students build this repo themselves and compare against this version. Dataset: real job postings scraped daily, July 2025 – June 2026.*

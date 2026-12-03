@@ -8,14 +8,12 @@ models:
           - not_null
       - name: job_title
         description: "Title of the job posting"
-      - name: job_via
-        description: "Source from which the job was scraped (raw value)"
       - name: company_name
         description: "Name of the company posting the job"
       - name: job_location
         description: "Location of the job"
-      - name: job_source
-        description: "Source from which the job was scraped"
+      - name: source_platform
+        description: "Posting platform, taken from job_via without the via prefix"
       - name: job_posted_at
         description: "Timestamp when the job was posted"
       - name: job_salary
@@ -65,8 +63,10 @@ models:
     columns:
       - name: job_id
         description: "Unique identifier for the job posting"
-      - name: skill
-        description: "Skill associated with the job posting"
+      - name: skill_id
+        description: "Identifier of the skill"
+      - name: skill_keyword
+        description: "Skill keyword as found in the posting, trimmed"
 
 unit_tests:
   - name: test_parse_salary_shape

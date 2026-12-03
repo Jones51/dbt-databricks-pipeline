@@ -49,7 +49,7 @@ cleaned AS(
         ARRAY_CONTAINS(
             job_extensions,
             '{{keyword}}'
-        ) AS has_{{ slugfy(keyword) }}
+        ) AS has_{{ slugify(keyword) }}
         {{- "," if not loop.last}}
         {% endfor -%}
     FROM parsed

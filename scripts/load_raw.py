@@ -5,7 +5,7 @@
 # MAGIC (no local files, no drag-and-drop), then lands it as bronze tables.
 # MAGIC
 # MAGIC First time (To the Cloud): import this notebook (Workspace → Import → URL) and **Run all**.
-# MAGIC Every night after (4.01): Task 1 of the Databricks Job, pulled from `scripts/load_raw.py` in your repo.
+# MAGIC Every scheduled run after (4.01): Task 1 of the Databricks Job, pulled from `scripts/load_raw.py` in your repo.
 # MAGIC Safe to rerun: files already in the Volume are skipped, the raw tables are re-landed.
 
 # COMMAND ----------
