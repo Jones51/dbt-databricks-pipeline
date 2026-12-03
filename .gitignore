@@ -12,3 +12,4 @@ wheels/
 .vscode/
 .logs/
 logs/
+.user.yml
