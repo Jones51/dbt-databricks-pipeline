@@ -119,15 +119,6 @@ Optional: after the first build, run [`scripts/backfill_job_postings_snapshot.sq
 
 ---
 
-## 🗺️ Next steps
-
-- Run `dbt build` against a test catalog in CI
-- Add source freshness checks
-- Add analyses on posting changes and salaries
-- Publish a dashboard on top of the marts
-
----
-
 ## 📁 Project layout
 
 ```text
